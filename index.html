@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Интервальный таймер</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#111111">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: gym-floor loud, readable from 3 metres
+   IDEA: a wall-mounted gym interval clock
+   PICTURE: full-screen phase colour with a huge countdown ring
+   COLOUR and TYPE: black housing, lime work, yellow prep, red rest, blue set rest; Barlow Condensed
+   LAYOUT: setup list → one-tap start → full-screen run view */
+:root{color-scheme:light dark;--bg:light-dark(#f4f4f0,#111);--card:light-dark(#fff,#1d1d1d);--ink:light-dark(#111,#f2f2f2);--mut:light-dark(#666,#9a9a9a);--line:light-dark(#e2e2dc,#2c2c2c);--lime:#b6f23a;--yel:#ffd23f;--red:#ff5a4e;--blue:#57b0ff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+.D{font-family:"Barlow Condensed",Impact,sans-serif;font-weight:800;letter-spacing:.01em}
+button{font:inherit;color:inherit;border:0;cursor:pointer;background:none}
+button:focus-visible,input:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
+#setup{max-width:560px;margin:0 auto;padding:20px 16px 120px}
+.hdr{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+h1{font-size:36px;line-height:1.05;margin:0}
+.total{background:#111;color:var(--lime);border-radius:14px;padding:6px 12px;font-size:26px;white-space:nowrap}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:14px}
+.chip{flex:none;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:10px 14px;min-height:44px;font-size:15px;font-weight:600;display:flex;align-items:center;gap:8px}
+.chip.on{background:#111;color:var(--lime);border-color:#111}
+.chip .x{opacity:.6;font-size:18px;line-height:1;padding:0 2px}
+.list{background:var(--card);border:1px solid var(--line);border-radius:20px;overflow:hidden}
+.row{display:flex;align-items:center;gap:10px;padding:12px 12px 12px 16px;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.dot{width:14px;height:14px;border-radius:50%;flex:none}
+.lbl{flex:1;font-weight:600}
+.lbl small{display:block;color:var(--mut);font-weight:400;font-size:13px}
+.st{display:flex;align-items:center;gap:4px}
+.st button{width:44px;height:44px;border-radius:12px;background:var(--bg);font-size:24px;font-weight:600;user-select:none;touch-action:manipulation}
+.st output{width:72px;text-align:center;font-size:30px;white-space:nowrap}
+.opts{display:flex;gap:8px;margin:14px 0;flex-wrap:wrap}
+.save{display:flex;gap:8px;margin-top:14px}
+.save input{flex:1;font:inherit;font-size:16px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:44px}
+.save button{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:0 16px;font-weight:600;min-height:44px}
+.go{position:fixed;left:50%;transform:translateX(-50%);bottom:max(16px,env(safe-area-inset-bottom));width:min(528px,calc(100% - 32px));height:68px;border-radius:20px;background:var(--lime);color:#111;font-size:34px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+#run{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:space-between;padding:max(16px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom));color:#111;transition:background .35s}
+#run.show{display:flex}
+.top{width:100%;max-width:560px;display:flex;justify-content:space-between;align-items:center}
+.top button{width:48px;height:48px;border-radius:14px;background:rgba(0,0,0,.12);font-size:22px}
+.meta{font-size:26px;text-align:center;line-height:1.1}
+.meta small{display:block;font-family:Inter,sans-serif;font-weight:600;font-size:13px;opacity:.7;letter-spacing:0}
+.ringwrap{position:relative;width:min(84vw,52vh,460px);aspect-ratio:1}
+.ringwrap svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+#phase{font-size:clamp(26px,7vw,40px);line-height:1}
+#time{font-size:clamp(84px,27vw,168px);line-height:.95;font-variant-numeric:tabular-nums}
+#next{font-size:15px;font-weight:600;opacity:.75;min-height:22px}
+.ctrl{display:flex;gap:14px;align-items:center}
+.ctrl button{width:64px;height:64px;border-radius:50%;background:rgba(0,0,0,.14)}
+.ctrl #pp{width:92px;height:92px;background:#111;color:#fff}
+.ctrl svg{width:28px;height:28px;fill:currentColor}
+#run.done{background:#111;color:var(--lime)}
+#run.done .ctrl button,#run.done .top button{background:rgba(255,255,255,.12)}
+#run.done #pp{background:var(--lime);color:#111}
+.ring-bg{stroke:rgba(0,0,0,.14)}#run.done .ring-bg{stroke:rgba(255,255,255,.15)}
+#arc{stroke:#111;transition:stroke-dashoffset .12s linear}#run.done #arc{stroke:var(--lime)}
+@media(prefers-reduced-motion:reduce){#run,#arc{transition:none}}
+@media(max-height:620px){.ctrl button{width:54px;height:54px}.ctrl #pp{width:74px;height:74px}}
+</style>
+</head>
+<body>
+<main id="setup">
+  <div class="hdr"><h1 class="D">Интервальный таймер</h1><div class="total D" id="tot">0:00</div></div>
+  <div class="chips" id="presets"></div>
+  <div class="list" id="rows"></div>
+  <div class="opts">
+    <button class="chip" id="snd">Звук</button>
+    <button class="chip" id="vib">Вибрация</button>
+    <button class="chip" id="voice">Голос 3-2-1</button>
+  </div>
+  <form class="save" id="saveF"><input id="pname" placeholder="Название пресета" maxlength="24" autocomplete="off"><button>Сохранить</button></form>
+  <button class="go D" id="start">СТАРТ</button>
+</main>
+
+<section id="run" aria-live="polite">
+  <div class="top">
+    <button id="close" aria-label="Закрыть">✕</button>
+    <div class="meta D"><span id="rnd">1/8</span><small id="setl">раунд</small></div>
+    <div class="meta D"><span id="left">0:00</span><small>осталось</small></div>
+  </div>
+  <div class="ringwrap">
+    <svg viewBox="0 0 100 100"><circle class="ring-bg" cx="50" cy="50" r="45" fill="none" stroke-width="6"/><circle id="arc" cx="50" cy="50" r="45" fill="none" stroke-width="6" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="0"/></svg>
+    <div class="center"><div id="phase" class="D">ПОДГОТОВКА</div><div id="time" class="D">0:10</div><div id="next"></div></div>
+  </div>
+  <div class="ctrl">
+    <button id="prev" aria-label="Назад"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+    <button id="pp" aria-label="Пауза"><svg viewBox="0 0 24 24" id="ppi"></svg></button>
+    <button id="skip" aria-label="Дальше"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+  </div>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const BUILTIN=[
+  {n:'Табата',c:{prep:10,work:20,rest:10,rounds:8,sets:1,setRest:60}},
+  {n:'HIIT 40/20',c:{prep:10,work:40,rest:20,rounds:10,sets:1,setRest:60}},
+  {n:'Круговая',c:{prep:15,work:45,rest:15,rounds:6,sets:3,setRest:90}},
+  {n:'Бокс 3×1',c:{prep:10,work:180,rest:60,rounds:6,sets:1,setRest:60}}
+];
+const FIELDS=[
+  {k:'prep',l:'Подготовка',s:'перед стартом',col:'var(--yel)',t:1,step:5,min:0},
+  {k:'work',l:'Работа',s:'интервал нагрузки',col:'var(--lime)',t:1,step:5,min:5},
+  {k:'rest',l:'Отдых',s:'между раундами',col:'var(--red)',t:1,step:5,min:0},
+  {k:'rounds',l:'Раунды',s:'в одном сете',col:'#888',t:0,step:1,min:1},
+  {k:'sets',l:'Сеты',s:'повторы круга',col:'#888',t:0,step:1,min:1},
+  {k:'setRest',l:'Отдых между сетами',s:'',col:'var(--blue)',t:1,step:5,min:0}
+];
+let cfg=store.get('it.cfg',{...BUILTIN[0].c});
+let user=store.get('it.presets',[]);
+let opt=store.get('it.opt',{snd:true,vib:true,voice:true});
+const fmt=s=>{s=Math.max(0,Math.round(s));const m=Math.floor(s/60);return m+':'+String(s%60).padStart(2,'0')};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function build(){
+  const p=[];
+  if(cfg.prep>0)p.push({t:'prep',d:cfg.prep,r:1,s:1});
+  for(let s=1;s<=cfg.sets;s++){
+    for(let r=1;r<=cfg.rounds;r++){
+      p.push({t:'work',d:cfg.work,r,s});
+      const lastR=r===cfg.rounds;
+      if(!lastR&&cfg.rest>0)p.push({t:'rest',d:cfg.rest,r,s});
+      if(lastR&&s<cfg.sets&&cfg.setRest>0)p.push({t:'setRest',d:cfg.setRest,r,s});
+    }
+  }
+  return p;
+}
+const same=(a,b)=>FIELDS.every(f=>a[f.k]===b[f.k]);
+
+function renderSetup(){
+  $('rows').innerHTML=FIELDS.map(f=>{
+    const dis=f.k==='setRest'&&cfg.sets<2;
+    return `<div class="row" style="${dis?'opacity:.45':''}"><span class="dot" style="background:${f.col}"></span><div class="lbl">${f.l}${f.s?`<small>${f.s}</small>`:''}</div><div class="st"><button data-k="${f.k}" data-d="-1" aria-label="Меньше">−</button><output class="D">${f.t?fmt(cfg[f.k]):cfg[f.k]}</output><button data-k="${f.k}" data-d="1" aria-label="Больше">+</button></div></div>`}).join('');
+  const all=[...BUILTIN.map(p=>({...p,b:1})),...user];
+  $('presets').innerHTML=all.map((p,i)=>`<button class="chip${same(p.c,cfg)?' on':''}" data-p="${i}">${esc(p.n)}${p.b?'':`<span class="x" data-del="${i-BUILTIN.length}" aria-label="Удалить">×</span>`}</button>`).join('');
+  $('tot').textContent=fmt(build().reduce((a,p)=>a+p.d,0));
+  for(const k of ['snd','vib','voice'])$(k).classList.toggle('on',!!opt[k]);
+  store.set('it.cfg',cfg);
+}
+function bump(k,d){
+  const f=FIELDS.find(x=>x.k===k);let v=cfg[k];
+  const ref=d<0?v-1:v;let step=f.step;if(f.t)step=ref>=600?30:ref>=120?15:5;
+  cfg[k]=Math.min(f.t?3600:99,Math.max(f.min,v+d*step));renderSetup();
+}
+let hold;
+$('rows').addEventListener('pointerdown',e=>{
+  const b=e.target.closest('button[data-k]');if(!b)return;e.preventDefault();
+  const k=b.dataset.k,d=+b.dataset.d;bump(k,d);
+  let n=0;clearInterval(hold);hold=setInterval(()=>{if(++n>3)bump(k,d)},110);
+});
+for(const ev of ['pointerup','pointercancel','pointerleave'])$('rows').addEventListener(ev,()=>clearInterval(hold));
+$('rows').addEventListener('keydown',e=>{const b=e.target.closest('button[data-k]');if(b&&(e.key==='Enter'||e.key===' ')){e.preventDefault();bump(b.dataset.k,+b.dataset.d)}});
+$('presets').addEventListener('click',e=>{
+  const del=e.target.closest('[data-del]');
+  if(del){user.splice(+del.dataset.del,1);store.set('it.presets',user);renderSetup();return}
+  const b=e.target.closest('[data-p]');if(!b)return;
+  const all=[...BUILTIN,...user];cfg={...all[+b.dataset.p].c};renderSetup();
+});
+$('saveF').addEventListener('submit',e=>{e.preventDefault();const n=$('pname').value.trim();if(!n)return;user.push({n,c:{...cfg}});store.set('it.presets',user);$('pname').value='';renderSetup()});
+for(const k of ['snd','vib','voice'])$(k).addEventListener('click',()=>{opt[k]=!opt[k];store.set('it.opt',opt);renderSetup()});
+
+/* ---- sound ---- */
+let ac;
+function tone(f,dur,at=0,vol=.5,type='square'){
+  if(!opt.snd||!ac)return;const t=ac.currentTime+at,o=ac.createOscillator(),g=ac.createGain();
+  o.type=type;o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.01);g.gain.setValueAtTime(vol,t+dur-.03);g.gain.linearRampToValueAtTime(0,t+dur);
+  o.connect(g).connect(ac.destination);o.start(t);o.stop(t+dur+.02);
+}
+const vib=p=>{if(opt.vib)try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
+const SND={
+  tick:()=>{tone(880,.12);vib(60)},
+  start:()=>{tone(1320,.6,0,.6);vib([300])},
+  stop:()=>{tone(520,.25,0,.6);tone(520,.25,.32,.6);vib([150,80,150])},
+  set:()=>{tone(660,.2);tone(880,.2,.22);tone(660,.3,.44);vib([100,60,100,60,200])},
+  done:()=>{[0,.18,.36].forEach((a,i)=>tone(1046+i*130,.16,a,.55));tone(1568,.7,.6,.6);vib([200,100,200,100,500])}
+};
+function say(n){if(!opt.voice||!opt.snd)return;try{const u=new SpeechSynthesisUtterance(String(n));u.lang='ru-RU';u.rate=1.2;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+
+/* ---- engine ---- */
+const NAME={prep:'ПОДГОТОВКА',work:'РАБОТА',rest:'ОТДЫХ',setRest:'ОТДЫХ СЕТА'};
+const BG={prep:'var(--yel)',work:'var(--lime)',rest:'var(--red)',setRest:'var(--blue)'};
+let P=[],i=0,end=0,pausedRem=0,running=false,lastSec=-1,timer,lock;
+const now=()=>performance.now();
+async function wake(on){try{if(on&&navigator.wakeLock)lock=await navigator.wakeLock.request('screen');else if(lock){lock.release();lock=null}}catch(e){}}
+function begin(){
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
+  P=build();i=0;end=now()+P[0].d*1000;running=true;lastSec=-1;
+  $('run').className='show';wake(true);
+  if(P[0].t==='work')SND.start();
+  clearInterval(timer);timer=setInterval(tick,50);tick();
+}
+function enter(k,base){
+  i=k;if(i>=P.length){finish();return}
+  end=base+P[i].d*1000;lastSec=-1;
+  const t=P[i].t;if(t==='work')SND.start();else if(t==='setRest')SND.set();else SND.stop();
+}
+function finish(){running=false;clearInterval(timer);$('run').className='show done';$('run').style.background='';
+  $('phase').textContent='ГОТОВО!';$('time').textContent='0:00';$('next').textContent='Отличная работа';
+  $('arc').style.strokeDashoffset=0;$('left').textContent='0:00';setPP();SND.done();wake(false)}
+function tick(){
+  if(!running)return;
+  let rem=end-now();
+  while(rem<=0&&running){const base=end;enter(i+1,base);if(!running)return;rem=end-now()}
+  const sec=Math.ceil(rem/1000);
+  if(sec!==lastSec){lastSec=sec;if(sec<=3&&sec>=1&&P[i].d>3){SND.tick();say(sec)}}
+  draw(rem);
+}
+function draw(rem){
+  const p=P[i];if(!p)return;
+  $('run').style.background=BG[p.t];
+  $('phase').textContent=NAME[p.t];
+  $('time').textContent=fmt(Math.ceil(rem/1000));
+  $('arc').style.strokeDashoffset=100-100*Math.max(0,Math.min(1,rem/(p.d*1000)));
+  $('rnd').textContent=p.r+'/'+cfg.rounds;
+  $('setl').textContent=cfg.sets>1?'раунд · сет '+p.s+'/'+cfg.sets:'раунд';
+  const rest=P.slice(i+1).reduce((a,x)=>a+x.d,0)+rem/1000;
+  $('left').textContent=fmt(Math.ceil(rest));
+  const n=P[i+1];$('next').textContent=n?'Далее: '+NAME[n.t].toLowerCase()+' '+fmt(n.d):'Последний интервал';
+}
+function setPP(){
+  const done=$('run').classList.contains('done');
+  $('ppi').innerHTML=done?'<path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/>':running?'<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>':'<path d="M7 4v16l13-8z"/>';
+  $('pp').setAttribute('aria-label',done?'Заново':running?'Пауза':'Продолжить');
+}
+function pause(){if(!running)return;pausedRem=end-now();running=false;clearInterval(timer);setPP();wake(false);try{speechSynthesis.cancel()}catch(e){}}
+function resume(){end=now()+pausedRem;running=true;lastSec=Math.ceil(pausedRem/1000);clearInterval(timer);timer=setInterval(tick,50);setPP();wake(true)}
+function jump(k){
+  k=Math.max(0,Math.min(P.length-1,k));i=k;lastSec=-1;
+  if(running)end=now()+P[i].d*1000;else{pausedRem=P[i].d*1000;draw(pausedRem)}
+  if(running)tick();
+}
+$('start').addEventListener('click',()=>{begin();setPP()});
+$('pp').addEventListener('click',()=>{
+  if($('run').classList.contains('done')){begin();setPP();return}
+  running?pause():resume();
+});
+$('skip').addEventListener('click',()=>{if($('run').classList.contains('done'))return;if(i>=P.length-1){finish();return}jump(i+1)});
+$('prev').addEventListener('click',()=>{if($('run').classList.contains('done')){$('run').className='show';running=false;jump(P.length-1);setPP();return}
+  const el=running?P[i].d*1000-(end-now()):P[i].d*1000-pausedRem;jump(el>2000?i:i-1)});
+$('close').addEventListener('click',()=>{running=false;clearInterval(timer);wake(false);$('run').className='';$('run').style.background=''});
+document.addEventListener('keydown',e=>{if(!$('run').classList.contains('show'))return;if(e.key===' '){e.preventDefault();$('pp').click()}if(e.key==='ArrowRight')$('skip').click();if(e.key==='ArrowLeft')$('prev').click();if(e.key==='Escape')$('close').click()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&running){wake(true);tick()}});
+renderSetup();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
